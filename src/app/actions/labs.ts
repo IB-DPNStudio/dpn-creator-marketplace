@@ -204,6 +204,8 @@ export async function addOrUpdatePlaylistRank(inputData: any) {
             show_name: inputData.channelName || showName,
             subscriber_count: subCount,
             thumbnail_url: channelThumb || thumbnailUrl,
+            ...(inputData.spotifyUrl !== undefined ? { spotify_url: inputData.spotifyUrl || null } : {}),
+            ...(inputData.appleUrl !== undefined ? { apple_url: inputData.appleUrl || null } : {}),
             updated_at: new Date().toISOString()
           }, { onConflict: 'channel_id' });
         }
@@ -674,6 +676,62 @@ export async function updateLabsPlaylistBoost(playlistId: string, boost: number,
     return { success: true };
   } catch (err: any) {
     console.error("Error in updateLabsPlaylistBoost:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function updateLabsPlaylistPlatformLinks(
+  channelId: string | null,
+  spotifyUrl: string,
+  appleUrl: string
+) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
+
+    const adminDbClient = getAdminClient();
+    let isAdmin = isSuperAdmin(user.email);
+    if (!isAdmin) {
+      const { data: profile } = await adminDbClient
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+      if (profile?.role === "super_admin" || profile?.role === "dpn_sales") {
+        isAdmin = true;
+      }
+    }
+    if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+    if (!channelId) {
+      throw new Error("Missing channel_id for this show.");
+    }
+
+    const cleanSpotify = spotifyUrl.trim() || null;
+    const cleanApple = appleUrl.trim() || null;
+
+    const { error } = await adminDbClient
+      .from("podcasts")
+      .update({
+        spotify_url: cleanSpotify,
+        apple_url: cleanApple,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("channel_id", channelId);
+
+    if (error) throw error;
+
+    try {
+      revalidatePath("/labs");
+      revalidatePath("/");
+      revalidatePath("/rankings");
+      revalidatePath("/dashboard");
+    } catch (e) {}
+
+    return { success: true, spotifyUrl: cleanSpotify, appleUrl: cleanApple };
+  } catch (err: any) {
+    console.error("Error in updateLabsPlaylistPlatformLinks:", err);
     return { success: false, error: err.message };
   }
 }

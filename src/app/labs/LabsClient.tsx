@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { deleteLabsPlaylist, fetchPlaylistSampleVideos, updateLabsPlaylistGenre, updateLabsPlaylistLanguage, addOrUpdatePlaylistRank, getLabsPlaylists, updateLabsPlaylistBoost } from "@/app/actions/labs";
+import { deleteLabsPlaylist, fetchPlaylistSampleVideos, updateLabsPlaylistGenre, updateLabsPlaylistLanguage, addOrUpdatePlaylistRank, getLabsPlaylists, updateLabsPlaylistBoost, updateLabsPlaylistPlatformLinks } from "@/app/actions/labs";
 import { Award, Trash2, ChevronDown, ChevronUp, Search, TrendingUp, ArrowUpDown, Eye, Heart, MessageSquare, Lock, Info, FileSpreadsheet } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,8 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
   const [overrideLanguage, setOverrideLanguage] = useState("");
   const [overrideGenre, setOverrideGenre] = useState("");
   const [overrideCountry, setOverrideCountry] = useState("");
+  const [spotifyUrl, setSpotifyUrl] = useState("");
+  const [appleUrl, setAppleUrl] = useState("");
   const [isIncluded, setIsIncluded] = useState(true);
   const [ingestLoading, setIngestLoading] = useState(false);
   const [successResult, setSuccessResult] = useState<{ show_name: string; final_score: number; globalRank: number | null; is_disqualified: boolean; was_updated: boolean } | null>(null);
@@ -41,6 +43,8 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
         language: overrideLanguage || undefined,
         genre: overrideGenre || undefined,
         country: overrideCountry || undefined,
+        spotifyUrl: spotifyUrl.trim() || undefined,
+        appleUrl: appleUrl.trim() || undefined,
         isIncluded
       });
       
@@ -64,6 +68,8 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
         setOverrideLanguage("");
         setOverrideGenre("");
         setOverrideCountry("");
+        setSpotifyUrl("");
+        setAppleUrl("");
         setIsIncluded(true);
       } else {
         alert(`Failed to ingest playlist: ${res.error}`);
@@ -341,6 +347,24 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
                   />
                 </div>
 
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Spotify Show URL (Optional)</label>
+                  <Input 
+                    placeholder="https://open.spotify.com/show/..." 
+                    value={spotifyUrl}
+                    onChange={e => setSpotifyUrl(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Apple Podcasts URL (Optional)</label>
+                  <Input 
+                    placeholder="https://podcasts.apple.com/..." 
+                    value={appleUrl}
+                    onChange={e => setAppleUrl(e.target.value)}
+                  />
+                </div>
+
                 <div className="flex items-center space-x-2 pt-8">
                   <input 
                     type="checkbox"
@@ -488,6 +512,9 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
                         onLanguageChange={(id, newLang) => {
                           setPlaylists(prev => prev.map(item => item.playlist_id === id ? { ...item, primary_language: newLang } : item));
                         }}
+                        onLinksChange={(channelId, newSpotify, newApple) => {
+                          setPlaylists(prev => prev.map(item => item.channel_id === channelId ? { ...item, spotify_url: newSpotify, apple_url: newApple } : item));
+                        }}
                       />
                     );
                   })
@@ -570,7 +597,7 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
   );
 }
 
-function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, onGenreChange, onLanguageChange }: { rank: number, p: any, handleDelete: (id: string) => void, isAdmin: boolean, isBlurred?: boolean, onGenreChange: (id: string, genre: string) => void, onLanguageChange: (id: string, lang: string) => void }) {
+function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, onGenreChange, onLanguageChange, onLinksChange }: { rank: number, p: any, handleDelete: (id: string) => void, isAdmin: boolean, isBlurred?: boolean, onGenreChange: (id: string, genre: string) => void, onLanguageChange: (id: string, lang: string) => void, onLinksChange: (channelId: string, spotifyUrl: string | null, appleUrl: string | null) => void }) {
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [videos, setVideos] = useState<any[]>([]);
@@ -578,6 +605,9 @@ function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, o
   const [boostVal, setBoostVal] = useState(p.manual_boost?.toString() || "0");
   const [penaltyVal, setPenaltyVal] = useState(p.manual_penalty?.toString() || "0");
   const [saveLoading, setSaveLoading] = useState(false);
+  const [spotifyUrlVal, setSpotifyUrlVal] = useState(p.spotify_url || "");
+  const [appleUrlVal, setAppleUrlVal] = useState(p.apple_url || "");
+  const [linksSaveLoading, setLinksSaveLoading] = useState(false);
 
   const decodeHTML = (html: string) => {
     if (!html) return '';
@@ -725,7 +755,7 @@ function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, o
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center justify-center text-[#1DB954] hover:scale-110 transition-transform"
                   >
-                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                       <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
                     </svg>
                   </a>
@@ -741,7 +771,7 @@ function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, o
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center justify-center text-[#B150E2] hover:scale-110 transition-transform"
                   >
-                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.96.04-2.07.65-2.73 1.42-.56.64-1.06 1.7-1 2.76 1.07.08 2.11-.56 2.72-1.31z"/>
                     </svg>
                   </a>
@@ -903,56 +933,118 @@ function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, o
                     </p>
 
                     {isAdmin && (
-                      <div className="mt-4 p-4 border border-border rounded-xl bg-background/50 flex flex-col gap-3 max-w-sm">
-                        <h5 className="font-bold text-xs text-foreground uppercase tracking-wider">Manual Adjustment (Admin)</h5>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Boost (0-100)</span>
-                            <input 
-                              type="number"
-                              min="0"
-                              max="100"
-                              className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground font-mono"
-                              value={boostVal}
-                              onChange={e => setBoostVal(e.target.value)}
-                            />
+                      <div className="mt-4 flex flex-wrap gap-4">
+                        <div className="p-4 border border-border rounded-xl bg-background/50 flex flex-col gap-3 w-full max-w-sm">
+                          <h5 className="font-bold text-xs text-foreground uppercase tracking-wider">Manual Adjustment (Admin)</h5>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Boost (0-100)</span>
+                              <input 
+                                type="number"
+                                min="0"
+                                max="100"
+                                className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground font-mono"
+                                value={boostVal}
+                                onChange={e => setBoostVal(e.target.value)}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Penalty (0-100)</span>
+                              <input 
+                                type="number"
+                                min="0"
+                                max="100"
+                                className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground font-mono"
+                                value={penaltyVal}
+                                onChange={e => setPenaltyVal(e.target.value)}
+                              />
+                            </div>
                           </div>
-                          <div className="space-y-1">
-                            <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Penalty (0-100)</span>
-                            <input 
-                              type="number"
-                              min="0"
-                              max="100"
-                              className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground font-mono"
-                              value={penaltyVal}
-                              onChange={e => setPenaltyVal(e.target.value)}
-                            />
-                          </div>
-                        </div>
-                        <Button 
-                          size="sm" 
-                          className="bg-dentsu hover:bg-dentsu/90 text-white font-bold text-xs h-8 mt-1"
-                          disabled={saveLoading}
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            setSaveLoading(true);
-                            try {
-                              const res = await updateLabsPlaylistBoost(p.playlist_id, parseFloat(boostVal || "0"), parseFloat(penaltyVal || "0"));
-                              if (res.success) {
-                                alert("Manual adjustments successfully saved!");
-                                window.location.reload();
-                              } else {
-                                alert(res.error || "Failed to save adjustments");
+                          <Button 
+                            size="sm" 
+                            className="bg-dentsu hover:bg-dentsu/90 text-white font-bold text-xs h-8 mt-1"
+                            disabled={saveLoading}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setSaveLoading(true);
+                              try {
+                                const res = await updateLabsPlaylistBoost(p.playlist_id, parseFloat(boostVal || "0"), parseFloat(penaltyVal || "0"));
+                                if (res.success) {
+                                  alert("Manual adjustments successfully saved!");
+                                  window.location.reload();
+                                } else {
+                                  alert(res.error || "Failed to save adjustments");
+                                }
+                              } catch (err: any) {
+                                alert(err.message);
+                              } finally {
+                                setSaveLoading(false);
                               }
-                            } catch (err: any) {
-                              alert(err.message);
-                            } finally {
-                              setSaveLoading(false);
-                            }
-                          }}
-                        >
-                          {saveLoading ? "Saving..." : "Save Adjustments"}
-                        </Button>
+                            }}
+                          >
+                            {saveLoading ? "Saving..." : "Save Adjustments"}
+                          </Button>
+                        </div>
+
+                        <div className="p-4 border border-border rounded-xl bg-background/50 flex flex-col gap-3 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+                          <h5 className="font-bold text-xs text-foreground uppercase tracking-wider">Platform Links (Admin)</h5>
+                          <div className="space-y-2.5">
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-[#1DB954] font-semibold uppercase tracking-wider block">Spotify Show URL</span>
+                              <div className="flex gap-1.5">
+                                <input 
+                                  type="url"
+                                  placeholder="https://open.spotify.com/show/..."
+                                  className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground"
+                                  value={spotifyUrlVal}
+                                  onChange={e => setSpotifyUrlVal(e.target.value)}
+                                />
+                                {spotifyUrlVal && (
+                                  <button type="button" onClick={() => setSpotifyUrlVal("")} title="Clear Spotify URL" className="px-2 text-xs text-muted-foreground hover:text-destructive border border-input rounded bg-background">×</button>
+                                )}
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-[#B150E2] font-semibold uppercase tracking-wider block">Apple Podcasts URL</span>
+                              <div className="flex gap-1.5">
+                                <input 
+                                  type="url"
+                                  placeholder="https://podcasts.apple.com/..."
+                                  className="text-xs px-2.5 py-1.5 rounded border border-input bg-background w-full focus:outline-none focus:ring-1 focus:ring-ring text-foreground"
+                                  value={appleUrlVal}
+                                  onChange={e => setAppleUrlVal(e.target.value)}
+                                />
+                                {appleUrlVal && (
+                                  <button type="button" onClick={() => setAppleUrlVal("")} title="Clear Apple URL" className="px-2 text-xs text-muted-foreground hover:text-destructive border border-input rounded bg-background">×</button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <Button 
+                            size="sm" 
+                            className="bg-dentsu hover:bg-dentsu/90 text-white font-bold text-xs h-8 mt-1"
+                            disabled={linksSaveLoading}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setLinksSaveLoading(true);
+                              try {
+                                const res = await updateLabsPlaylistPlatformLinks(p.channel_id, spotifyUrlVal, appleUrlVal);
+                                if (res.success) {
+                                  onLinksChange(p.channel_id, res.spotifyUrl ?? null, res.appleUrl ?? null);
+                                  alert("Platform links updated!");
+                                } else {
+                                  alert(res.error || "Failed to update platform links");
+                                }
+                              } catch (err: any) {
+                                alert(err.message);
+                              } finally {
+                                setLinksSaveLoading(false);
+                              }
+                            }}
+                          >
+                            {linksSaveLoading ? "Saving..." : "Save Links"}
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1171,7 +1263,7 @@ function PlaylistMobileTile({ rank, p, handleDelete, isAdmin, isBlurred = false,
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center justify-center text-[#1DB954] hover:scale-110 transition-transform flex-shrink-0"
                   >
-                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                       <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
                     </svg>
                   </a>
@@ -1187,7 +1279,7 @@ function PlaylistMobileTile({ rank, p, handleDelete, isAdmin, isBlurred = false,
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center justify-center text-[#B150E2] hover:scale-110 transition-transform flex-shrink-0"
                   >
-                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.96.04-2.07.65-2.73 1.42-.56.64-1.06 1.7-1 2.76 1.07.08 2.11-.56 2.72-1.31z"/>
                     </svg>
                   </a>
