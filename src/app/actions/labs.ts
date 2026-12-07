@@ -14,6 +14,31 @@ const getAdminClient = () => {
   return createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 };
 
+/**
+ * Ensures the caller is an authenticated admin (either hardcoded super admin
+ * email or a user with role `super_admin` / `dpn_sales` in `profiles`).
+ */
+async function requireLabsAdmin() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  const adminDbClient = getAdminClient();
+  if (!isSuperAdmin(user.email)) {
+    const { data: profile } = await adminDbClient
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.role !== "super_admin" && profile?.role !== "dpn_sales") {
+      throw new Error("Unauthorized: Only super admins can perform this action.");
+    }
+  }
+
+  return { user, adminDbClient };
+}
+
 const genreMapping: Record<string, string> = {
   "Geopolitics": "News & Current Affairs",
   "Government & Politics": "News & Current Affairs",
@@ -468,14 +493,7 @@ export async function addOrUpdatePlaylistRank(inputData: any) {
 
 export async function deleteLabsPlaylist(playlistId: string) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!isSuperAdmin(user?.email)) {
-      throw new Error("Unauthorized: Only super admins can delete playlists.");
-    }
-
-    const adminDbClient = getAdminClient();
+    const { adminDbClient } = await requireLabsAdmin();
     const { error } = await adminDbClient
       .from("playlist_podcasts")
       .delete()
@@ -563,14 +581,7 @@ export async function fetchPlaylistSampleVideos(playlistId: string) {
 }
 export async function updateLabsPlaylistGenre(playlistId: string, genre: string) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!isSuperAdmin(user?.email)) {
-      throw new Error("Unauthorized");
-    }
-
-    const adminDbClient = getAdminClient();
+    const { adminDbClient } = await requireLabsAdmin();
     const { error } = await adminDbClient
       .from("playlist_podcasts")
       .update({ genre: normalizeGenre(genre) })
@@ -587,14 +598,7 @@ export async function updateLabsPlaylistGenre(playlistId: string, genre: string)
 
 export async function updateLabsPlaylistLanguage(playlistId: string, language: string) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!isSuperAdmin(user?.email)) {
-      throw new Error("Unauthorized");
-    }
-
-    const adminDbClient = getAdminClient();
+    const { adminDbClient } = await requireLabsAdmin();
     const { error } = await adminDbClient
       .from("playlist_podcasts")
       .update({ primary_language: language })
@@ -611,17 +615,7 @@ export async function updateLabsPlaylistLanguage(playlistId: string, language: s
 
 export async function updateLabsPlaylistBoost(playlistId: string, boost: number, penalty: number) {
   try {
-    let isAdmin = false;
-    try {
-      const supabase = await createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      isAdmin = isSuperAdmin(session?.user?.email);
-    } catch (e) {
-      isAdmin = true;
-    }
-    if (!isAdmin) return { success: false, error: "Unauthorized" };
-
-    const adminDbClient = getAdminClient();
+    const { adminDbClient } = await requireLabsAdmin();
     const { data: p, error: fetchErr } = await adminDbClient
       .from("playlist_podcasts")
       .select("*")
@@ -686,23 +680,7 @@ export async function updateLabsPlaylistPlatformLinks(
   appleUrl: string
 ) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Unauthorized");
-
-    const adminDbClient = getAdminClient();
-    let isAdmin = isSuperAdmin(user.email);
-    if (!isAdmin) {
-      const { data: profile } = await adminDbClient
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-      if (profile?.role === "super_admin" || profile?.role === "dpn_sales") {
-        isAdmin = true;
-      }
-    }
-    if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+    const { adminDbClient } = await requireLabsAdmin();
 
     if (!channelId) {
       throw new Error("Missing channel_id for this show.");

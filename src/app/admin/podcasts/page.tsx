@@ -26,7 +26,7 @@ export default async function AdminPodcastsPage() {
     redirect("/dashboard");
   }
 
-  const isSuperUser = isSuperAdmin(user.email);
+  const isSuperUser = profile?.role === 'super_admin' || isSuperAdmin(user.email);
 
   // Fetch approved/featured podcasts using adminClient
   const { data: podcasts } = await adminClient
