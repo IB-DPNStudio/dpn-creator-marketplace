@@ -165,7 +165,7 @@ export async function batchRefreshAllPodcasts() {
     // Launch background batch execution so HTTP gateway does not time out
     (async () => {
       try {
-        const { addOrUpdatePlaylistRank, discoverPodcastPlatformLinks } = await import("./labs");
+        const { addOrUpdatePlaylistRank } = await import("./labs");
         const batchSize = 5;
         for (let i = 0; i < allPlaylists.length; i += batchSize) {
           const batch = allPlaylists.slice(i, i + batchSize);
@@ -176,14 +176,6 @@ export async function batchRefreshAllPodcasts() {
                 isIncluded: true,
                 fastRefresh: false
               });
-              
-              const { spotifyUrl, appleUrl } = await discoverPodcastPlatformLinks(p.show_name, p.description);
-              if (spotifyUrl || appleUrl) {
-                const updates: any = {};
-                if (spotifyUrl) updates.spotify_url = spotifyUrl;
-                if (appleUrl) updates.apple_url = appleUrl;
-                await adminDbClient.from("podcasts").update(updates).eq("show_name", p.show_name);
-              }
             } catch (e) {
               console.error(`Error refreshing ${p.show_name}:`, e);
             }
