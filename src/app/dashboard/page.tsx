@@ -1,7 +1,6 @@
 import { createClient, createAdminClient } from "@/utils/supabase/server";
 import { TrendingUp } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
 import { CatalogueFilters } from "@/components/dashboard/CatalogueFilters";
 
 export default async function DashboardPage({
@@ -95,21 +94,18 @@ export default async function DashboardPage({
                 <div className="aspect-video bg-muted relative flex items-center justify-center overflow-hidden">
                   {podcast.thumbnail_url ? (
                     <>
-                      <Image 
-                        src={podcast.thumbnail_url} 
-                        alt={podcast.show_name} 
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover blur-[4px] opacity-40 scale-105 transition-transform duration-300 group-hover:scale-110"
-                        priority={false}
+                      <img
+                        src={podcast.thumbnail_url}
+                        alt={podcast.show_name}
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-cover blur-[4px] opacity-40 scale-105 transition-transform duration-300 group-hover:scale-110"
                       />
                       <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-background shadow-lg z-10 group-hover:scale-105 transition-transform duration-300">
-                        <Image 
-                          src={podcast.channel_thumbnail_url || podcast.thumbnail_url} 
-                          alt={podcast.show_name} 
-                          fill
-                          sizes="80px"
-                          className="object-cover"
+                        <img
+                          src={podcast.channel_thumbnail_url || podcast.thumbnail_url}
+                          alt={podcast.show_name}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
                         />
                       </div>
                     </>

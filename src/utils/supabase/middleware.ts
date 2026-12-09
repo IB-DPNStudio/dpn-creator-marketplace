@@ -1,10 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function updateSession(request: NextRequest) {
+export async function updateSession(request: NextRequest, customHeaders?: Headers) {
+  const headersToForward = customHeaders || request.headers
   let supabaseResponse = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: headersToForward,
     },
   })
 
@@ -25,7 +26,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request: {
-              headers: request.headers,
+              headers: headersToForward,
             },
           })
           cookiesToSet.forEach(({ name, value, options }) =>

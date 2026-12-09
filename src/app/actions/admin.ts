@@ -2,7 +2,7 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { calculateDPNScoreBreakdown } from "@/lib/score";
 
 // Admin client using service role key
@@ -180,6 +180,7 @@ export async function togglePodcastFeatured(id: string, currentlyFeatured: boole
       
     if (error) throw error;
     
+    updateTag("labs-playlists");
     revalidatePath("/admin/podcasts");
     revalidatePath("/dashboard");
     revalidatePath("/rankings");
@@ -203,6 +204,7 @@ export async function deletePodcast(id: string) {
       
     if (error) throw error;
     
+    updateTag("labs-playlists");
     revalidatePath("/admin/podcasts");
     revalidatePath("/dashboard");
     revalidatePath("/rankings");
@@ -259,6 +261,7 @@ export async function adminSeedPodcast(youtubeUrl: string, creatorEmail?: string
       .eq("playlist_id", playlistId)
       .single();
     
+    updateTag("labs-playlists");
     revalidatePath("/admin/podcasts");
     revalidatePath("/rankings");
     revalidatePath("/dashboard");
@@ -371,6 +374,7 @@ export async function refreshSevenDayViews() {
       }
     }
     
+    updateTag("labs-playlists");
     revalidatePath("/admin/podcasts");
     revalidatePath("/rankings");
     return { success: true };

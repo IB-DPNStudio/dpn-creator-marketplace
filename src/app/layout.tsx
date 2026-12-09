@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { IdleTimer } from "@/components/auth/IdleTimer";
@@ -9,11 +10,13 @@ export const metadata: Metadata = {
   description: "A curated marketplace connecting India's leading podcasts with advertiser demand through dentsu's managed ecosystem.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Ensure dynamic SSR on every request so Next.js injects the per-request CSP nonce automatically.
+  await connection();
   return (
     <html
       lang="en"

@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { TrendingUp, Award, Search, Info, ChevronDown, ChevronUp, Loader2, Edit2, Check, X, Eye, EyeOff, Lock, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import Image from "next/image";
 import {
   Tooltip,
   TooltipContent,
@@ -420,12 +419,11 @@ export function RankingsTable({ podcasts, isAuthenticated = false, isSuperAdmin 
                     <td className="p-4">
                       <div className={`flex items-center space-x-4 transition-all duration-300 ${isGated ? 'blur-[3px] select-none pointer-events-none' : ''}`}>
                         <div className="relative w-12 h-12 rounded-full overflow-hidden border border-border shadow-sm group-hover:border-dentsu transition-colors flex-shrink-0">
-                          <Image 
+                          <img 
                             src={podcast.thumbnail_url || 'https://via.placeholder.com/150'} 
                             alt={podcast.show_name} 
-                            fill
-                            sizes="48px"
-                            className="object-cover"
+                            loading="lazy"
+                            className="w-full h-full object-cover"
                           />
                         </div>
                         <div>
@@ -749,12 +747,11 @@ export function RankingsTable({ podcasts, isAuthenticated = false, isSuperAdmin 
               <div className={`flex items-start justify-between gap-3 ${isGated ? 'blur-[3px] select-none pointer-events-none' : ''}`}>
                 <div className="flex gap-3 items-center">
                   <div className="relative w-12 h-12 rounded-full overflow-hidden border border-border shadow-sm flex-shrink-0">
-                    <Image 
+                    <img 
                       src={podcast.thumbnail_url || 'https://via.placeholder.com/150'} 
                       alt={podcast.show_name} 
-                      fill
-                      sizes="48px"
-                      className="object-cover"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="flex flex-col">

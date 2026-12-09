@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, unstable_cache, updateTag } from "next/cache";
 import { calculatePlaylistScore, PlaylistScoreInput } from "@/lib/score_playlist";
 import { createClient } from "@/utils/supabase/server";
 import { isSuperAdmin } from "@/utils/admin";
@@ -59,7 +59,8 @@ function normalizeGenre(g: string): string {
 }
 
 
-export async function getLabsPlaylists(statusIn?: string[]) {
+async function fetchLabsPlaylistsFromDb(statusKey: string) {
+  const statusIn = statusKey ? statusKey.split(',') : undefined;
   const adminDbClient = getAdminClient();
   let allData: any[] = [];
   let from = 0;
@@ -147,6 +148,17 @@ export async function getLabsPlaylists(statusIn?: string[]) {
     apple_url: (p as any).apple_url || (p as any).apple_podcasts_url || channelAppleMap.get(p.channel_id) || null,
     podcast_history: p.podcast_history || []
   }));
+}
+
+const getCachedLabsPlaylists = unstable_cache(
+  async (statusKey: string) => fetchLabsPlaylistsFromDb(statusKey),
+  ["labs-playlists"],
+  { revalidate: 1800, tags: ["labs-playlists"] }
+);
+
+export async function getLabsPlaylists(statusIn?: string[]) {
+  const statusKey = statusIn && statusIn.length > 0 ? [...statusIn].sort().join(',') : '';
+  return getCachedLabsPlaylists(statusKey);
 }
 
 export async function addOrUpdatePlaylistRank(inputData: any) {
@@ -469,6 +481,7 @@ export async function addOrUpdatePlaylistRank(inputData: any) {
     const calculatedRank = (count || 0) + 1;
 
     try {
+      updateTag("labs-playlists");
       revalidatePath("/labs");
       revalidatePath("/");
       revalidatePath("/rankings");
@@ -501,6 +514,7 @@ export async function deleteLabsPlaylist(playlistId: string) {
       
     if (error) throw error;
     
+    updateTag("labs-playlists");
     revalidatePath("/labs");
     revalidatePath("/");
     revalidatePath("/rankings");
@@ -589,6 +603,7 @@ export async function updateLabsPlaylistGenre(playlistId: string, genre: string)
       
     if (error) throw error;
     
+    updateTag("labs-playlists");
     revalidatePath("/labs");
     return { success: true };
   } catch (err: any) {
@@ -606,6 +621,7 @@ export async function updateLabsPlaylistLanguage(playlistId: string, language: s
       
     if (error) throw error;
     
+    updateTag("labs-playlists");
     revalidatePath("/labs");
     return { success: true };
   } catch (err: any) {
@@ -661,6 +677,7 @@ export async function updateLabsPlaylistBoost(playlistId: string, boost: number,
     if (updateErr) throw updateErr;
 
     try {
+      updateTag("labs-playlists");
       revalidatePath("/labs");
       revalidatePath("/");
       revalidatePath("/rankings");
@@ -701,6 +718,7 @@ export async function updateLabsPlaylistPlatformLinks(
     if (error) throw error;
 
     try {
+      updateTag("labs-playlists");
       revalidatePath("/labs");
       revalidatePath("/");
       revalidatePath("/rankings");

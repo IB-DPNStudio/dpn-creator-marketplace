@@ -131,9 +131,11 @@ export default async function ClaimPodcastPage({
   return (
     <div className="min-h-[90vh] relative flex items-center justify-center p-4 overflow-hidden">
       {/* Blurred Background */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center z-0" 
-        style={{ backgroundImage: `url('${coverImage}')`, filter: 'blur(30px) brightness(0.6)', transform: 'scale(1.1)' }}
+      <img
+        src={coverImage}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover z-0 blur-2xl brightness-60 scale-110 pointer-events-none select-none"
       />
       <div className="absolute inset-0 bg-black/40 z-0" />
       

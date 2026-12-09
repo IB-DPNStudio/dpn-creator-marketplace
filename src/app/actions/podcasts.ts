@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import fs from 'fs';
 import path from 'path';
 
@@ -21,6 +21,7 @@ export async function updatePodcastGenre(podcastId: string, newGenre: string) {
       return { success: false, error: error.message };
     }
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/");
 
@@ -47,6 +48,7 @@ export async function updatePodcastLanguage(podcastId: string, newLanguage: stri
       return { success: false, error: error.message };
     }
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/");
 
@@ -73,6 +75,7 @@ export async function updatePodcastStatus(podcastId: string, newStatus: string) 
       return { success: false, error: error.message };
     }
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/dashboard");
     revalidatePath("/");
@@ -97,6 +100,7 @@ export async function togglePodcastScoreVisibility(podcastId: string, currentSta
     data[podcastId] = { ...(data[podcastId] || {}), is_score_hidden: !currentStatus };
     fs.writeFileSync(filepath, JSON.stringify(data, null, 2));
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/");
     return { success: true };
@@ -122,6 +126,7 @@ export async function toggleAllPodcastScoresVisibility(hideAll: boolean) {
     }
     fs.writeFileSync(filepath, JSON.stringify(data, null, 2));
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/");
     return { success: true };
@@ -145,6 +150,7 @@ export async function swapPodcastRanks(podcast1: { id: string, rank: number }, p
 
     fs.writeFileSync(filepath, JSON.stringify(data, null, 2));
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/");
     return { success: true };
@@ -169,6 +175,7 @@ export async function updatePodcastPlatformLinks(channelId: string, links: { spo
       return { success: false, error: error.message };
     }
 
+    updateTag("labs-playlists");
     revalidatePath("/rankings");
     revalidatePath("/admin/podcasts");
     return { success: true };

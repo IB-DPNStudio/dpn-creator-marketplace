@@ -88,7 +88,8 @@ export async function processRefreshPhase() {
       .update(updates)
       .eq("id", activeCycle.id);
 
-    const { revalidatePath } = await import("next/cache");
+    const { revalidatePath, revalidateTag } = await import("next/cache");
+    revalidateTag("labs-playlists", { expire: 0 });
     revalidatePath("/admin/podcasts");
     revalidatePath("/rankings");
 
@@ -125,7 +126,8 @@ export async function purgeAllNonPodcasts() {
 
     if (musicErr) throw musicErr;
 
-    const { revalidatePath } = await import("next/cache");
+    const { revalidatePath, revalidateTag } = await import("next/cache");
+    revalidateTag("labs-playlists", { expire: 0 });
     revalidatePath("/admin/podcasts");
     revalidatePath("/rankings");
     revalidatePath("/");
@@ -187,7 +189,8 @@ export async function batchRefreshAllPodcasts() {
             }
           }));
         }
-        const { revalidatePath } = await import("next/cache");
+        const { revalidatePath, revalidateTag } = await import("next/cache");
+        revalidateTag("labs-playlists", { expire: 0 });
         revalidatePath("/admin/podcasts");
         revalidatePath("/rankings");
       } catch (err) {
