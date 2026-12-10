@@ -181,17 +181,23 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
   });
 
   const exportToCSV = () => {
-    const headers = ["Rank", "Show Name", "DPN Score", "Avg Views", "Episodes", "Playlist URL", "Language", "Genre"];
-    const rows = sortedPlaylists.map((p, index) => [
-      index + 1,
-      `"${(p.show_name || '').replace(/"/g, '""')}"`,
-      p.final_score?.toFixed(1) || '0',
-      p.average_views_per_episode || 0,
-      p.total_episodes || 0,
-      `https://www.youtube.com/playlist?list=${p.playlist_id}`,
-      p.primary_language || '',
-      p.genre || ''
-    ]);
+    const headers = ["Rank", "Show Name", "Tier", "Subscribers", "DPN Score", "Avg Views", "Episodes", "Playlist URL", "Language", "Genre"];
+    const rows = sortedPlaylists.map((p, index) => {
+      const avgViews = p.average_views_per_episode || 0;
+      const tier = avgViews >= 500000 ? "Heavyweights" : avgViews >= 100000 ? "Mainstream" : "Rising Stars";
+      return [
+        index + 1,
+        `"${(p.show_name || '').replace(/"/g, '""')}"`,
+        tier,
+        p.subscriber_count || 0,
+        p.final_score?.toFixed(1) || '0',
+        avgViews,
+        p.total_episodes || 0,
+        `https://www.youtube.com/playlist?list=${p.playlist_id}`,
+        p.primary_language || '',
+        p.genre || ''
+      ];
+    });
 
     const csvContent = [
       headers.join(","),
@@ -1064,6 +1070,14 @@ function PlaylistTableRow({ rank, p, handleDelete, isAdmin, isBlurred = false, o
                     <div className="flex flex-col gap-1">
                       <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Aud Eff.</span>
                       <span className="font-mono font-bold text-primary text-sm">{p.average_views_per_episode ? (((p.average_likes_per_episode + p.average_comments_per_episode) / p.average_views_per_episode) * 100).toFixed(2) : '0.00'}%</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Subscribers</span>
+                      <span className="font-mono font-bold text-foreground text-sm">{p.subscriber_count ? Number(p.subscriber_count).toLocaleString() : 'N/A'}</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Tier</span>
+                      <span className="font-mono font-bold text-foreground text-sm">{(p.average_views_per_episode || 0) >= 500000 ? 'Heavyweights' : (p.average_views_per_episode || 0) >= 100000 ? 'Mainstream' : 'Rising Stars'}</span>
                     </div>
                   </div>
                 </div>
