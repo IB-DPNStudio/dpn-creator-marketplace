@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const code = searchParams.get('code')
   const state = searchParams.get('state')
   const oauthError = searchParams.get('error')
+  const oauthErrorDesc = searchParams.get('error_description')
   const next = sanitizeNextPath(searchParams.get('next'), '/')
 
   // When behind a reverse proxy (like Nginx), request.url will be localhost:20000.
@@ -61,7 +62,12 @@ export async function GET(request: Request) {
   if (oktaTxRaw && (state || oauthError)) {
     try {
       if (oauthError) {
-        throw new Error(`Okta returned error: ${oauthError}`)
+        console.error('Okta returned error:', oauthError, oauthErrorDesc)
+        const loginErrResp = NextResponse.redirect(
+          `${siteUrl}/login?okta_error=${encodeURIComponent(oauthErrorDesc || oauthError)}`
+        )
+        loginErrResp.cookies.delete(OKTA_TX_COOKIE)
+        return loginErrResp
       }
 
       const tx = verifyOktaTxCookie(oktaTxRaw)
@@ -99,8 +105,10 @@ export async function GET(request: Request) {
         throw new Error('Okta token response did not include an id_token.')
       }
 
-      // 2. Cryptographically verify ID token signature & claims
-      const claims = await verifyOktaIdToken(tokenJson.id_token, tx.nonce)
+      // 2. Cryptographically verify ID token signature & claims (with userinfo fallback)
+      const claims = await verifyOktaIdToken(tokenJson.id_token, tx.nonce, {
+        accessToken: tokenJson.access_token,
+      })
 
       // 3. Find or JIT-provision user in Supabase Auth + profiles
       const { createAdminClient } = await import('@/utils/supabase/server')

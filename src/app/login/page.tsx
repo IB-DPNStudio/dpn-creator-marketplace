@@ -18,6 +18,7 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
   const oktaTarget = next === "/" ? "/admin" : next;
+  const oktaError = searchParams.get("okta_error");
 
   useEffect(() => {
     const iss = searchParams.get("iss");
@@ -144,6 +145,12 @@ function LoginContent() {
               <span className="px-2 bg-card text-muted-foreground">Or continue with</span>
             </div>
           </div>
+
+          {oktaError && (
+            <div className="text-sm font-medium text-destructive bg-destructive/10 p-3 rounded-lg text-left leading-relaxed border border-destructive/20">
+              <strong>Dentsu Okta SSO Error:</strong> {oktaError}
+            </div>
+          )}
 
           <Button 
             type="button"

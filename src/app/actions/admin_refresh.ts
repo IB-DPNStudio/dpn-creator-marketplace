@@ -181,10 +181,14 @@ export async function batchRefreshAllPodcasts() {
             }
           }));
         }
-        const { revalidatePath, revalidateTag } = await import("next/cache");
-        revalidateTag("labs-playlists", { expire: 0 });
-        revalidatePath("/admin/podcasts");
-        revalidatePath("/rankings");
+        try {
+          const { revalidatePath, revalidateTag } = await import("next/cache");
+          revalidateTag("labs-playlists", { expire: 0 });
+          revalidatePath("/admin/podcasts");
+          revalidatePath("/rankings");
+        } catch (revalErr) {
+          // Detached background IIFE runs outside request async storage
+        }
       } catch (err) {
         console.error("Background batch refresh error:", err);
       }

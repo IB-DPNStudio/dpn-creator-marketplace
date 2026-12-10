@@ -204,6 +204,7 @@ export async function verifyOktaIdToken(
     issuer?: string;
     clientId?: string;
     jwksOverride?: any[];
+    accessToken?: string;
   }
 ): Promise<VerifiedOktaClaims> {
   const parts = idToken.split(".");
@@ -271,24 +272,49 @@ export async function verifyOktaIdToken(
     throw new Error("Okta ID token has expired.");
   }
 
-  const rawEmail =
+  let rawEmail =
     typeof payload.email === "string"
       ? payload.email
       : typeof payload.preferred_username === "string" && payload.preferred_username.includes("@")
       ? payload.preferred_username
       : "";
+  let resolvedName = typeof payload.name === "string" ? payload.name.trim() : undefined;
+  let emailVerified = payload.email_verified;
+
+  // Fallback to Okta /v1/userinfo if email is omitted from ID token claims
+  if (!rawEmail && options?.accessToken) {
+    const uiRes = await fetch(`${cfg.issuer}/v1/userinfo`, {
+      headers: { Authorization: `Bearer ${options.accessToken}` },
+      cache: "no-store",
+    });
+    if (uiRes.ok) {
+      const ui = await uiRes.json();
+      rawEmail =
+        typeof ui.email === "string"
+          ? ui.email
+          : typeof ui.preferred_username === "string" && ui.preferred_username.includes("@")
+          ? ui.preferred_username
+          : "";
+      if (!resolvedName && typeof ui.name === "string") {
+        resolvedName = ui.name.trim();
+      }
+      if (ui.email_verified !== undefined) {
+        emailVerified = ui.email_verified;
+      }
+    }
+  }
 
   if (!rawEmail) {
     throw new Error("Okta ID token does not include an email address.");
   }
 
-  if (payload.email_verified === false) {
+  if (emailVerified === false) {
     throw new Error("Okta account email is not verified.");
   }
 
   return {
     sub: String(payload.sub || ""),
     email: rawEmail.toLowerCase().trim(),
-    name: typeof payload.name === "string" ? payload.name.trim() : undefined,
+    name: resolvedName,
   };
 }
