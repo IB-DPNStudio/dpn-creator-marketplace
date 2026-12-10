@@ -232,6 +232,25 @@ export async function GET(request: Request) {
     }
   }
 
+  if (oauthError) {
+    console.error('OAuth callback returned error without tx cookie:', oauthError, oauthErrorDesc)
+    return NextResponse.redirect(
+      `${siteUrl}/login?okta_error=${encodeURIComponent(oauthErrorDesc || oauthError)}`
+    )
+  }
+
+  if (state && !oktaTxRaw) {
+    console.error('Okta OIDC callback missing transaction cookie', {
+      host,
+      hasCode: Boolean(code),
+    })
+    return NextResponse.redirect(
+      `${siteUrl}/login?okta_error=${encodeURIComponent(
+        'Your SSO sign-in session expired or switched domains. Please click Sign in with Dentsu Okta (SSO) again.'
+      )}`
+    )
+  }
+
   // return the user to an error page with instructions
   return NextResponse.redirect(`${siteUrl}/auth/auth-code-error`)
 }

@@ -13,6 +13,25 @@ export async function GET(request: Request) {
     const next = sanitizeNextPath(searchParams.get("next"), "/admin");
 
     const { clientId, issuer, redirectUri } = getOktaConfig();
+    const redirectHost = new URL(redirectUri).host;
+    const redirectOrigin = new URL(redirectUri).origin;
+    const reqHost = (
+      request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      ""
+    ).split(",")[0].trim();
+
+    if (
+      reqHost &&
+      !reqHost.startsWith("localhost") &&
+      !reqHost.startsWith("127.0.0.1") &&
+      reqHost.toLowerCase() !== redirectHost.toLowerCase()
+    ) {
+      return NextResponse.redirect(
+        `${redirectOrigin}/api/auth/okta?next=${encodeURIComponent(next)}`
+      );
+    }
+
     const { codeVerifier, codeChallenge, state, nonce } = createPkcePair();
 
     const authUrl = new URL(`${issuer}/v1/authorize`);
