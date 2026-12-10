@@ -2,13 +2,14 @@
 
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
-import { useState, Suspense } from "react";
-import { Loader2 } from "lucide-react";
+import { useState, useEffect, Suspense } from "react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isOktaLoading, setIsOktaLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
@@ -16,6 +17,20 @@ function LoginContent() {
   const supabase = createClient();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
+  const oktaTarget = next === "/" ? "/admin" : next;
+
+  useEffect(() => {
+    const iss = searchParams.get("iss");
+    if (iss && iss.includes("dentsu.com")) {
+      setIsOktaLoading(true);
+      window.location.href = `/api/auth/okta?next=${encodeURIComponent(oktaTarget)}`;
+    }
+  }, [searchParams, oktaTarget]);
+
+  const handleOktaLogin = () => {
+    setIsOktaLoading(true);
+    window.location.href = `/api/auth/okta?next=${encodeURIComponent(oktaTarget)}`;
+  };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +144,21 @@ function LoginContent() {
               <span className="px-2 bg-card text-muted-foreground">Or continue with</span>
             </div>
           </div>
+
+          <Button 
+            type="button"
+            variant="outline" 
+            className="w-full h-12 relative flex items-center justify-center font-semibold border-dentsu/40 hover:bg-dentsu/10" 
+            onClick={handleOktaLogin}
+            disabled={isOktaLoading}
+          >
+            {isOktaLoading ? (
+              <Loader2 className="w-5 h-5 animate-spin mr-2" />
+            ) : (
+              <ShieldCheck className="w-5 h-5 mr-2.5 text-dentsu" />
+            )}
+            Sign in with Dentsu Okta (SSO)
+          </Button>
 
           <Button 
             type="button"

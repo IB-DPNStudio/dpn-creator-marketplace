@@ -1,8 +1,10 @@
 import { createClient, createAdminClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { LayoutDashboard, Mic2, FileText, Settings, LogOut, User } from "lucide-react";
 import { isSuperAdmin } from "@/utils/admin";
+import { OKTA_SESSION_COOKIE, requiresLocalTotpMfa } from "@/lib/okta";
 
 import { DashboardMobileNav } from "@/components/dashboard/DashboardMobileNav";
 
@@ -20,8 +22,12 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  // SUPER ADMIN MFA ENFORCEMENT
-  const is2FARequired = user.email?.toLowerCase().trim() === 'ashwin.gangakhedkar@dentsu.com' || user.user_metadata?.mfa_required === true;
+  // SUPER ADMIN MFA ENFORCEMENT (bypassed when signed in via Dentsu Okta SSO)
+  const cookieStore = await cookies();
+  const is2FARequired = requiresLocalTotpMfa(
+    user,
+    cookieStore.get(OKTA_SESSION_COOKIE)?.value
+  );
   if (is2FARequired) {
     const { data: { session } } = await supabase.auth.getSession();
     const { data: mfa } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel(session?.access_token);

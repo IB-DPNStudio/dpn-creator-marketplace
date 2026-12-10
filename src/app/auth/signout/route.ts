@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { OKTA_SESSION_COOKIE, OKTA_TX_COOKIE } from '@/lib/okta'
 
 export async function POST(request: Request) {
   const cookieStore = await cookies()
@@ -31,7 +32,10 @@ export async function POST(request: Request) {
   const origin = `${protocol}://${host}`
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || origin
 
-  return NextResponse.redirect(`${siteUrl}/`, {
+  const response = NextResponse.redirect(`${siteUrl}/`, {
     status: 302,
   })
+  response.cookies.delete(OKTA_SESSION_COOKIE)
+  response.cookies.delete(OKTA_TX_COOKIE)
+  return response
 }

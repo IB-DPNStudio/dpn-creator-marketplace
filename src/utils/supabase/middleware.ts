@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { OKTA_SESSION_COOKIE, requiresLocalTotpMfa } from '@/lib/okta'
 
 export async function updateSession(request: NextRequest, customHeaders?: Headers) {
   const headersToForward = customHeaders || request.headers
@@ -40,11 +41,9 @@ export async function updateSession(request: NextRequest, customHeaders?: Header
   // refreshing the auth token and getting user
   const { data: { user } } = await supabase.auth.getUser()
 
-  // STRICT ENFORCEMENT: ashwin.gangakhedkar@dentsu.com OR user_metadata.mfa_required
-  const is2FARequired = user && (
-    user.email?.toLowerCase().trim() === 'ashwin.gangakhedkar@dentsu.com' ||
-    user.user_metadata?.mfa_required === true
-  );
+  // Enforce TOTP MFA only if the user hasn't already authenticated via Dentsu Okta SSO
+  const oktaCookie = request.cookies.get(OKTA_SESSION_COOKIE)?.value
+  const is2FARequired = requiresLocalTotpMfa(user, oktaCookie)
 
   if (is2FARequired) {
     // Exclude auth routes from intercept to prevent infinite loops
