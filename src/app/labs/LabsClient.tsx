@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { deleteLabsPlaylist, fetchPlaylistSampleVideos, updateLabsPlaylistGenre, updateLabsPlaylistLanguage, addOrUpdatePlaylistRank, getLabsPlaylists, updateLabsPlaylistBoost, updateLabsPlaylistPlatformLinks } from "@/app/actions/labs";
-import { Award, Trash2, ChevronDown, ChevronUp, Search, TrendingUp, ArrowUpDown, Eye, Heart, MessageSquare, Lock, Info, FileSpreadsheet } from "lucide-react";
+import { Award, Trash2, ChevronDown, ChevronUp, Search, TrendingUp, ArrowUpDown, Eye, Heart, MessageSquare, Lock, Info, FileSpreadsheet, Loader2 } from "lucide-react";
+import { exportStrategyWorkbook } from "@/lib/export_strategy_workbook";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
   const [genreFilter, setGenreFilter] = useState("All");
   const [trendFilter, setTrendFilter] = useState<"All" | "Gainers" | "Losers">("All");
   const [activeTier, setActiveTier] = useState<"All" | "Heavyweights" | "Mainstream" | "Rising Stars">("All");
+  const [isExporting, setIsExporting] = useState(false);
 
   const uniqueLanguages = Array.from(new Set(initialPlaylists.map(p => p.primary_language || 'Unknown'))).filter(Boolean);
   const uniqueGenres = Array.from(new Set(initialPlaylists.map(p => p.genre || 'General'))).filter(Boolean);
@@ -180,41 +182,27 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
     return 0;
   });
 
-  const exportToCSV = () => {
-    const headers = ["Rank", "Show Name", "Tier", "Subscribers", "DPN Score", "Avg Views", "Episodes", "Playlist URL", "Language", "Genre"];
-    const rows = sortedPlaylists.map((p, index) => {
-      const avgViews = p.average_views_per_episode || 0;
-      const tier = avgViews >= 500000 ? "Heavyweights" : avgViews >= 100000 ? "Mainstream" : "Rising Stars";
-      return [
-        index + 1,
-        `"${(p.show_name || '').replace(/"/g, '""')}"`,
-        tier,
-        p.subscriber_count || 0,
-        p.final_score?.toFixed(1) || '0',
-        avgViews,
-        p.total_episodes || 0,
-        `https://www.youtube.com/playlist?list=${p.playlist_id}`,
-        p.primary_language || '',
-        p.genre || ''
-      ];
-    });
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map(r => r.join(","))
-    ].join("\n");
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    const langStr = languageFilter !== 'All' ? `_${languageFilter.replace(/\\s+/g, '')}` : '';
-    const genreStr = genreFilter !== 'All' ? `_${genreFilter.replace(/\\s+/g, '')}` : '';
-    const dateStr = new Date().toISOString().replace(/[:.]/g, '-');
-    link.setAttribute("download", `dpn_ranker_export${langStr}${genreStr}_${dateStr}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportWorkbook = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      await exportStrategyWorkbook({
+        filteredRows: sortedPlaylists,
+        allRows: playlists,
+        filters: {
+          tier: activeTier,
+          language: languageFilter,
+          genre: genreFilter,
+          trend: trendFilter,
+          searchTerm,
+        },
+      });
+    } catch (err: any) {
+      console.error("Failed to generate Strategy Excel Workbook:", err);
+      alert(`Export failed: ${err?.message || "Unexpected error generating workbook."}`);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -446,11 +434,12 @@ export default function LabsClient({ initialPlaylists, isAdmin, isLabs = false, 
             </select>
             {isAdmin && (
               <button 
-                onClick={exportToCSV}
-                title="Export to Excel"
-                className="flex items-center justify-center w-10 h-10 bg-green-100 hover:bg-green-200 text-green-700 rounded-md border border-green-200 transition-colors flex-shrink-0 cursor-pointer"
+                onClick={handleExportWorkbook}
+                disabled={isExporting}
+                title="Export Strategy Report (.xlsx)"
+                className="flex items-center justify-center w-10 h-10 bg-green-100 hover:bg-green-200 disabled:opacity-60 text-green-700 rounded-md border border-green-200 transition-colors flex-shrink-0 cursor-pointer"
               >
-                <FileSpreadsheet className="w-5 h-5" />
+                {isExporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileSpreadsheet className="w-5 h-5" />}
               </button>
             )}
           </div>

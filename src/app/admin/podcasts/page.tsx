@@ -8,6 +8,8 @@ import { DeletePodcastButton } from "@/components/admin/DeletePodcastButton";
 import { PodcastEmailActions } from "@/components/admin/PodcastEmailActions";
 import { RefreshCycleStatusCard } from "@/components/admin/RefreshCycleStatusCard";
 import { getRefreshCycleStatus } from "@/app/actions/admin_refresh";
+import { PodcastHunterPanel } from "@/components/admin/PodcastHunterPanel";
+import { fetchEcosystemGapSummary, fetchHuntCandidates } from "@/app/actions/podcast_hunter";
 
 export default async function AdminPodcastsPage() {
   const supabase = await createClient();
@@ -35,8 +37,12 @@ export default async function AdminPodcastsPage() {
     .in("status", ["seeded", "verified", "approved_partner", "featured_partner"])
     .order("final_score", { ascending: false });
 
-  // Get current active refresh cycle if any
-  const { cycle } = await getRefreshCycleStatus();
+  // Get current active refresh cycle + Smart Hunter gaps/queue
+  const [{ cycle }, initialGaps, initialCandidates] = await Promise.all([
+    getRefreshCycleStatus(),
+    fetchEcosystemGapSummary(adminClient),
+    fetchHuntCandidates(adminClient),
+  ]);
 
   return (
     <div className="space-y-8 max-w-5xl">
@@ -47,6 +53,8 @@ export default async function AdminPodcastsPage() {
         </div>
         <RefreshCycleStatusCard cycle={cycle} />
       </div>
+
+      <PodcastHunterPanel initialGaps={initialGaps} initialCandidates={initialCandidates} />
 
       <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
         <table className="w-full text-left border-collapse">
