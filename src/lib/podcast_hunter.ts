@@ -6,7 +6,7 @@ import {
 import { calculatePlaylistScore } from "./score_playlist";
 import { classifyPodcastTier, type PodcastTier } from "./strategy_insights";
 
-export type HuntMode = "regional_gaps" | "whitespace_genres" | "all_tiers" | "custom";
+export type HuntMode = "regional_gaps" | "regional_all" | "whitespace_genres" | "all_tiers" | "custom";
 
 export interface HuntQuerySpec {
   query: string;
@@ -229,8 +229,10 @@ export function buildHuntQueryPlan(options: {
   targetGenre?: string;
   customKeyword?: string;
   maxQueries?: number;
+  queriesPerLanguage?: number;
 }): HuntQuerySpec[] {
-  const maxQueries = Math.max(1, Math.min(options.maxQueries ?? 4, 15));
+  const maxQueries = Math.max(1, Math.min(options.maxQueries ?? 4, 150));
+  const perLangCap = Math.max(1, options.queriesPerLanguage ?? 3);
   const plan: HuntQuerySpec[] = [];
 
   if (options.mode === "custom" && options.customKeyword?.trim()) {
@@ -250,17 +252,23 @@ export function buildHuntQueryPlan(options: {
     return plan.slice(0, maxQueries);
   }
 
-  if (options.mode === "regional_gaps") {
-    const langs = PRIORITY_HUNT_LANGUAGES;
+  if (options.mode === "regional_gaps" || options.mode === "regional_all") {
+    const baseLangs =
+      options.mode === "regional_all"
+        ? [
+            ...PRIORITY_HUNT_LANGUAGES,
+            ...INDIAN_SPOKEN_LANGUAGES.filter((l) => !PRIORITY_HUNT_LANGUAGES.includes(l)),
+          ]
+        : PRIORITY_HUNT_LANGUAGES;
     const orderedLangs =
       options.targetLanguage && options.targetLanguage !== "All"
-        ? [options.targetLanguage, ...langs.filter((l) => l !== options.targetLanguage)]
-        : [...langs].sort(
+        ? [options.targetLanguage, ...baseLangs.filter((l) => l !== options.targetLanguage)]
+        : [...baseLangs].sort(
             (a, b) => (options.languageCounts?.[a] || 0) - (options.languageCounts?.[b] || 0)
           );
 
     for (const lang of orderedLangs) {
-      const queries = getQueriesForLanguage(lang);
+      const queries = getQueriesForLanguage(lang).slice(0, perLangCap);
       for (const q of queries) {
         if (plan.length < maxQueries) {
           plan.push({ query: q, targetLanguage: lang });

@@ -224,6 +224,179 @@ export async function fetchHuntCandidates(adminDbClientParam?: any): Promise<Hun
   });
 }
 
+export interface DeepHuntJobState {
+  running: boolean;
+  cancelRequested: boolean;
+  modeLabel: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  queriesDone: number;
+  totalQueries: number;
+  quotaUsed: number;
+  maxQuota: number;
+  discoveredCount: number;
+  skippedCount: number;
+  rejectedCount: number;
+  currentTarget: string;
+  error: string | null;
+}
+
+const g = globalThis as unknown as { __dpnDeepHuntState?: DeepHuntJobState };
+
+function getDeepHuntState(): DeepHuntJobState {
+  if (!g.__dpnDeepHuntState) {
+    g.__dpnDeepHuntState = {
+      running: false,
+      cancelRequested: false,
+      modeLabel: "",
+      startedAt: null,
+      finishedAt: null,
+      queriesDone: 0,
+      totalQueries: 0,
+      quotaUsed: 0,
+      maxQuota: 1500,
+      discoveredCount: 0,
+      skippedCount: 0,
+      rejectedCount: 0,
+      currentTarget: "",
+      error: null,
+    };
+  }
+  return g.__dpnDeepHuntState;
+}
+
+export async function getDeepHuntStatusAction() {
+  const { adminDbClient } = await requireHunterAdmin();
+  const state = { ...getDeepHuntState() };
+  const [candidates, gaps] = await Promise.all([
+    fetchHuntCandidates(adminDbClient),
+    fetchEcosystemGapSummary(adminDbClient),
+  ]);
+  return { success: true, state, candidates, gaps };
+}
+
+export async function stopBackgroundDeepHuntAction() {
+  await requireHunterAdmin();
+  const state = getDeepHuntState();
+  if (state.running) {
+    state.cancelRequested = true;
+    state.currentTarget = "Stopping after current query...";
+  }
+  return { success: true, state: { ...state } };
+}
+
+export async function startBackgroundDeepHuntAction(options: {
+  mode: "regional_gaps" | "regional_all" | "whitespace_genres" | "all_tiers";
+  maxQuota?: number;
+  targetLanguage?: string;
+  targetGenre?: string;
+}) {
+  try {
+    const { adminDbClient } = await requireHunterAdmin();
+    const apiKey = process.env.YOUTUBE_API_KEY;
+    if (!apiKey) {
+      return { success: false, error: "YOUTUBE_API_KEY is not configured on the server." };
+    }
+
+    const state = getDeepHuntState();
+    if (state.running) {
+      return {
+        success: false,
+        error: "A Deep Sweep is already running in the background. Watch live progress below.",
+      };
+    }
+
+    const maxQuota = Math.max(300, Math.min(options.maxQuota || 1500, 4000));
+    const gaps = await fetchEcosystemGapSummary(adminDbClient);
+
+    const languageCounts: Record<string, number> = {};
+    for (const l of gaps.languageCounts) languageCounts[l.language] = l.count;
+
+    const genreCounts: Record<string, number> = {};
+    for (const gg of gaps.thinWhitespaceGenres) genreCounts[gg.genre] = gg.count;
+
+    const estMaxQueries = Math.max(1, Math.floor(maxQuota / 110));
+    const plan = buildHuntQueryPlan({
+      mode: options.mode,
+      languageCounts,
+      genreCounts,
+      targetLanguage: options.targetLanguage,
+      targetGenre: options.targetGenre,
+      maxQueries: estMaxQueries,
+      queriesPerLanguage: 1, // Maximize breadth across regional languages within budget
+    });
+
+    const modeLabels: Record<string, string> = {
+      regional_gaps: "Deep Priority Regional Sweep",
+      regional_all: "Full 137-Language Deep Sweep",
+      whitespace_genres: "Deep Genre Whitespace Sweep",
+      all_tiers: "Deep All-Tier Ecosystem Sweep",
+    };
+
+    Object.assign(state, {
+      running: true,
+      cancelRequested: false,
+      modeLabel: modeLabels[options.mode] || options.mode,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      queriesDone: 0,
+      totalQueries: plan.length,
+      quotaUsed: 0,
+      maxQuota,
+      discoveredCount: 0,
+      skippedCount: 0,
+      rejectedCount: 0,
+      currentTarget: plan[0] ? `${plan[0].targetLanguage || plan[0].targetGenre || plan[0].query}` : "Initializing...",
+      error: null,
+    });
+
+    // Detached background runner avoids gateway timeouts cleanly
+    (async () => {
+      try {
+        for (let i = 0; i < plan.length; i++) {
+          if (state.cancelRequested || state.quotaUsed + 110 > state.maxQuota) {
+            break;
+          }
+          const spec = plan[i];
+          state.currentTarget =
+            spec.targetLanguage || spec.targetGenre || spec.query;
+
+          const stepRes = await executePodcastHuntSweep({
+            apiKey,
+            adminDbClient,
+            queryPlan: [spec],
+            dryRun: false,
+          });
+
+          state.queriesDone = i + 1;
+          state.quotaUsed += stepRes.estimatedQuotaUnits;
+          state.discoveredCount += stepRes.discoveredCount;
+          state.skippedCount += stepRes.skippedExistingOrBlocked;
+          state.rejectedCount += stepRes.rejectedNonPodcast;
+        }
+      } catch (err: any) {
+        console.error("Background Deep Hunt error:", err);
+        state.error = err?.message || "Background deep hunt encountered an error.";
+      } finally {
+        state.running = false;
+        state.finishedAt = new Date().toISOString();
+        state.currentTarget = state.cancelRequested ? "Stopped by admin" : "Complete";
+        try {
+          revalidatePath("/admin/podcasts");
+          revalidatePath("/admin");
+        } catch {
+          // Ignore revalidation errors outside request scope
+        }
+      }
+    })();
+
+    return { success: true, state: { ...state } };
+  } catch (err: any) {
+    console.error("Failed to start background deep hunt:", err);
+    return { success: false, error: err?.message || "Failed to start deep sweep." };
+  }
+}
+
 export async function runSmartPodcastHuntAction(options: {
   mode: HuntMode;
   targetLanguage?: string;

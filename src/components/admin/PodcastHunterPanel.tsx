@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Compass,
   Loader2,
@@ -12,6 +12,8 @@ import {
   ChevronUp,
   Globe,
   ShieldCheck,
+  Radar,
+  Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +28,11 @@ import {
   approveHuntCandidateAction,
   bulkApproveHuntCandidatesAction,
   dismissHuntCandidateAction,
+  getDeepHuntStatusAction,
   runSmartPodcastHuntAction,
+  startBackgroundDeepHuntAction,
+  stopBackgroundDeepHuntAction,
+  type DeepHuntJobState,
   type EcosystemGapSummary,
   type HuntCandidateRow,
 } from "@/app/actions/podcast_hunter";
@@ -68,6 +74,64 @@ export function PodcastHunterPanel({
     null
   );
   const [lastRun, setLastRun] = useState<HuntRunResult | null>(null);
+  const [deepJob, setDeepJob] = useState<DeepHuntJobState | null>(null);
+  const [deepQuota, setDeepQuota] = useState<number>(1500);
+  const [isStartingDeep, setIsStartingDeep] = useState(false);
+
+  // Poll live background Deep Hunt status when active
+  useEffect(() => {
+    let active = true;
+    const syncStatus = async () => {
+      try {
+        const res = await getDeepHuntStatusAction();
+        if (!active || !res?.success) return;
+        setDeepJob(res.state);
+        if (res.candidates) setCandidates(res.candidates);
+        if (res.gaps) setGaps(res.gaps);
+      } catch {
+        // Ignore transient poll errors
+      }
+    };
+    syncStatus();
+    const interval = setInterval(() => {
+      if (deepJob?.running) syncStatus();
+    }, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [deepJob?.running]);
+
+  const handleStartDeepSweep = async (
+    deepMode: "regional_gaps" | "regional_all" | "whitespace_genres" | "all_tiers"
+  ) => {
+    setIsStartingDeep(true);
+    setBanner(null);
+    try {
+      const res = await startBackgroundDeepHuntAction({
+        mode: deepMode,
+        maxQuota: deepQuota,
+        targetLanguage,
+        targetGenre,
+      });
+      if (!res.success || !res.state) {
+        setBanner({ type: "error", text: res.error || "Could not start Deep Sweep." });
+        return;
+      }
+      setDeepJob(res.state);
+      setBanner({
+        type: "info",
+        text: `${res.state.modeLabel} started in the background (budget cap: ${deepQuota} YouTube API units). Discoveries appear automatically below every few seconds — safe to navigate away or leave running.`,
+      });
+    } finally {
+      setIsStartingDeep(false);
+    }
+  };
+
+  const handleStopDeepSweep = async () => {
+    const res = await stopBackgroundDeepHuntAction();
+    if (res?.state) setDeepJob(res.state);
+  };
 
   // Per-row editable White-Glove metadata cache
   type DraftRow = {
@@ -381,7 +445,7 @@ export function PodcastHunterPanel({
         <Button
           type="button"
           onClick={handleHunt}
-          disabled={isHunting}
+          disabled={isHunting || Boolean(deepJob?.running)}
           className="h-10 bg-dentsu hover:bg-dentsu/90 text-white font-semibold cursor-pointer"
         >
           {isHunting ? (
@@ -396,6 +460,97 @@ export function PodcastHunterPanel({
             </>
           )}
         </Button>
+      </div>
+
+      {/* Deep Background Sweep Bar (No SSH / No Gateway Timeout) */}
+      <div className="bg-muted/30 border border-border rounded-xl p-4 flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+              <Radar className="w-3.5 h-3.5 text-dentsu" />
+              One-Click Deep Background Sweep (Multi-Language × All Tiers)
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Runs asynchronously on the server with quota guardrails (no browser timeout) and streams discovered shows straight into your Review Queue below.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={deepQuota}
+              onChange={(e) => setDeepQuota(Number(e.target.value))}
+              disabled={Boolean(deepJob?.running)}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+            >
+              <option value={800}>Budget: ~800 units (~7 langs)</option>
+              <option value={1500}>Standard: ~1,500 units (~13 langs)</option>
+              <option value={3000}>Deep: ~3,000 units (~27 langs)</option>
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isStartingDeep || Boolean(deepJob?.running)}
+              onClick={() => handleStartDeepSweep("regional_gaps")}
+              className="cursor-pointer"
+            >
+              Deep Priority Regional
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isStartingDeep || Boolean(deepJob?.running)}
+              onClick={() => handleStartDeepSweep("regional_all")}
+              className="cursor-pointer"
+            >
+              Deep 137-Language Sweep
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isStartingDeep || Boolean(deepJob?.running)}
+              onClick={() => handleStartDeepSweep("whitespace_genres")}
+              className="cursor-pointer"
+            >
+              Deep Genre Sweep
+            </Button>
+            {deepJob?.running && (
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={handleStopDeepSweep}
+                className="cursor-pointer"
+              >
+                <Square className="w-3 h-3 mr-1" />
+                Stop Sweep
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {deepJob && (deepJob.running || deepJob.finishedAt) && (
+          <div className="text-xs bg-background border border-border rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {deepJob.running && <Loader2 className="w-3.5 h-3.5 animate-spin text-dentsu" />}
+              <span className="font-semibold text-foreground">{deepJob.modeLabel || "Deep Sweep"}</span>
+              <span className="text-muted-foreground">
+                · {deepJob.running ? `Scanning: ${deepJob.currentTarget}` : `Status: ${deepJob.currentTarget}`}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground font-mono">
+              <span>Queries: {deepJob.queriesDone}/{deepJob.totalQueries}</span>
+              <span>Quota: ~{deepJob.quotaUsed}/{deepJob.maxQuota}</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                +{deepJob.discoveredCount} new
+              </span>
+              <span>Skipped: {deepJob.skippedCount}</span>
+              <span>Filtered: {deepJob.rejectedCount}</span>
+            </div>
+            {deepJob.error && <div className="w-full text-destructive">{deepJob.error}</div>}
+          </div>
+        )}
       </div>
 
       {/* Feedback Banner */}
