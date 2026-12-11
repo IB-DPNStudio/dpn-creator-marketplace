@@ -163,7 +163,7 @@ export async function fetchHuntCandidates(adminDbClientParam?: any): Promise<Hun
   const { data: rows, error } = await adminDbClient
     .from("playlist_podcasts")
     .select(
-      "playlist_id, channel_id, show_name, description, primary_language, genre, total_episodes, average_views_per_episode, average_likes_per_episode, average_comments_per_episode, final_score, thumbnail_url, spotify_url, apple_url, contact_email, manager_name, manager_email, manager_phone, notes, created_at"
+      "playlist_id, channel_id, show_name, description, primary_language, genre, total_episodes, average_views_per_episode, average_likes_per_episode, average_comments_per_episode, final_score, thumbnail_url, contact_email, manager_name, manager_email, manager_phone, notes, created_at"
     )
     .eq("status", "hunt_candidate")
     .order("final_score", { ascending: false })
@@ -212,8 +212,8 @@ export async function fetchHuntCandidates(adminDbClientParam?: any): Promise<Hun
       total_episodes: Number(r.total_episodes || 0),
       final_score: Number(r.final_score || 0),
       thumbnail_url: r.thumbnail_url || null,
-      spotify_url: r.spotify_url || ch?.spotify_url || null,
-      apple_url: r.apple_url || ch?.apple_url || null,
+      spotify_url: ch?.spotify_url || null,
+      apple_url: ch?.apple_url || null,
       contact_email: r.contact_email || null,
       manager_name: r.manager_name || null,
       manager_email: r.manager_email || null,
@@ -515,8 +515,6 @@ export async function approveHuntCandidateAction(input: {
         show_name: input.showName.trim(),
         genre: input.genre,
         primary_language: input.primaryLanguage.trim() || "Hindi",
-        spotify_url: cleanSpotify,
-        apple_url: cleanApple,
         contact_email: cleanEmail,
         manager_name: input.managerName?.trim() || null,
         manager_email: input.managerEmail?.trim() || null,
@@ -534,14 +532,18 @@ export async function approveHuntCandidateAction(input: {
     if (existing.channel_id) {
       await adminDbClient
         .from("podcasts")
-        .update({
-          genre: input.genre,
-          primary_language: input.primaryLanguage.trim() || "Hindi",
-          ...(cleanSpotify ? { spotify_url: cleanSpotify } : {}),
-          ...(cleanApple ? { apple_url: cleanApple } : {}),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("channel_id", existing.channel_id);
+        .upsert(
+          {
+            channel_id: existing.channel_id,
+            show_name: input.showName.trim(),
+            genre: input.genre,
+            primary_language: input.primaryLanguage.trim() || "Hindi",
+            ...(cleanSpotify !== null ? { spotify_url: cleanSpotify } : {}),
+            ...(cleanApple !== null ? { apple_url: cleanApple } : {}),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "channel_id" }
+        );
     }
 
     revalidateTag("labs-playlists", { expire: 0 });
