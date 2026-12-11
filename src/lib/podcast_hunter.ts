@@ -1,4 +1,8 @@
-import { PODCAST_GENRES } from "./constants";
+import {
+  INDIAN_SPOKEN_LANGUAGES,
+  PODCAST_GENRES,
+  PRIORITY_HUNT_LANGUAGES,
+} from "./constants";
 import { calculatePlaylistScore } from "./score_playlist";
 import { classifyPodcastTier, type PodcastTier } from "./strategy_insights";
 
@@ -62,11 +66,31 @@ export const INDIAN_LANGUAGE_HUNT_MATRIX: Record<string, string[]> = {
   Bengali: ["Bengali podcast full episode", "বাংলা পডকাস্ট", "Bangla podcast talk show"],
   Gujarati: ["Gujarati podcast interview", "ગુજરાતી પોડકાસ્ટ", "Gujarati talk show podcast"],
   Punjabi: ["Punjabi podcast full episode", "ਪੰਜਾਬੀ ਪੋਡਕਾਸਟ", "Punjabi talk show podcast"],
+  Bhojpuri: ["Bhojpuri podcast full episode", "Bhojpuri interview talk show"],
+  Haryanvi: ["Haryanvi podcast full episode", "Haryanvi interview talk show"],
+  Assamese: ["Assamese podcast full episode", "অসমীয়া পডকাষ্ট"],
+  Odia: ["Odia podcast full episode", "Odia talk show podcast"],
+  Rajasthani: ["Rajasthani podcast interview", "Marwari Rajasthani podcast"],
+  Konkani: ["Konkani podcast full episode", "Konkani talk show"],
+  Maithili: ["Maithili podcast full episode", "Maithili talk show"],
+  Kashmiri: ["Kashmiri podcast full episode", "Kashmiri conversation show"],
+  Nepali: ["Nepali Indian podcast full episode", "Sikkim Darjeeling Nepali podcast"],
+  Tulu: ["Tulu podcast interview", "Tulu talk show"],
+  Manipuri: ["Manipuri Meitei podcast full episode", "Manipur podcast"],
+  Dogri: ["Dogri podcast Jammu interview"],
+  Santali: ["Santali podcast interview", "Santali talk show"],
+  Bodo: ["Bodo podcast Assam interview"],
+  Sindhi: ["Sindhi podcast interview India"],
   Hindi: ["Hindi podcast full episode 2025 2026", "indie hindi podcast india"],
   English: ["Indian English podcast full episode", "India business tech podcast playlist"],
-  Odia: ["Odia podcast full episode", "Odia talk show podcast"],
   Urdu: ["Urdu Hindi literary podcast India", "Urdu storytelling podcast playlist"],
 };
+
+export function getQueriesForLanguage(lang: string): string[] {
+  if (INDIAN_LANGUAGE_HUNT_MATRIX[lang]) return INDIAN_LANGUAGE_HUNT_MATRIX[lang];
+  if (lang === "Panjabi") return INDIAN_LANGUAGE_HUNT_MATRIX.Punjabi;
+  return [`${lang} podcast India`, `${lang} interview talk show`];
+}
 
 export const WHITESPACE_GENRE_QUERIES: Record<string, string[]> = {
   "Business & Finance": ["Indian finance startup podcast playlist", "business podcast India founders"],
@@ -101,37 +125,53 @@ export function parseIso8601DurationSeconds(iso?: string | null): number {
   return hours * 3600 + mins * 60 + secs;
 }
 
+const EXTRA_LANG_KEYWORD_PATTERNS: Array<[RegExp, string]> = INDIAN_SPOKEN_LANGUAGES.filter(
+  (l) => !["Hindi", "English"].includes(l)
+).map((lang) => {
+  const escaped = lang.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return [new RegExp(`\\b${escaped}\\b`, "i"), lang];
+});
+
 export function inferIndianLanguage(text: string, fallback = "Hindi"): string {
   const combined = text || "";
+  const lower = combined.toLowerCase();
+
+  // Check Devanagari script sub-languages before defaulting to Hindi
   if (/[\u0900-\u097F]/.test(combined)) {
-    return /\b(marathi|मराठी|pune|mumbai|maharashtra)\b/i.test(combined) ? "Marathi" : "Hindi";
+    if (/\b(marathi|मराठी|pune|mumbai|maharashtra)\b/i.test(combined)) return "Marathi";
+    if (/\b(bhojpuri|भोजपुरी)\b/i.test(combined)) return "Bhojpuri";
+    if (/\b(maithili|मैथिली)\b/i.test(combined)) return "Maithili";
+    if (/\b(konkani|कोंकणी)\b/i.test(combined)) return "Konkani";
+    if (/\b(nepali|नेपाली)\b/i.test(combined)) return "Nepali";
+    if (/\b(haryanvi|हरियाणवी)\b/i.test(combined)) return "Haryanvi";
+    if (/\b(rajasthani|राजस्थानी|marwari|मारवाड़ी)\b/i.test(combined)) return "Rajasthani";
+    if (/\b(dogri|डोगरी)\b/i.test(combined)) return "Dogri";
+    if (/\b(sanskrit|संस्कृत)\b/i.test(combined)) return "Sanskrit";
+    return "Hindi";
   }
   if (/[\u0B80-\u0BFF]/.test(combined)) return "Tamil";
   if (/[\u0C00-\u0C7F]/.test(combined)) return "Telugu";
   if (/[\u0D00-\u0D7F]/.test(combined)) return "Malayalam";
   if (/[\u0C80-\u0CFF]/.test(combined)) return "Kannada";
-  if (/[\u0980-\u09FF]/.test(combined)) return "Bengali";
+  if (/[\u0980-\u09FF]/.test(combined)) {
+    return /\b(assamese|অসমীয়া)\b/i.test(combined) ? "Assamese" : "Bengali";
+  }
   if (/[\u0A80-\u0AFF]/.test(combined)) return "Gujarati";
   if (/[\u0A00-\u0A7F]/.test(combined)) return "Punjabi";
   if (/[\u0B00-\u0B7F]/.test(combined)) return "Odia";
+  if (/[\u1C50-\u1C7F]/.test(combined)) return "Santali";
+  if (/[\uABC0-\uABFF]/.test(combined)) return "Meitei";
 
-  const lower = combined.toLowerCase();
-  const keywordLangs: Array<[RegExp, string]> = [
-    [/\bmarathi\b/, "Marathi"],
-    [/\btamil\b/, "Tamil"],
-    [/\btelugu\b/, "Telugu"],
-    [/\bmalayalam\b/, "Malayalam"],
-    [/\bkannada\b/, "Kannada"],
-    [/\bbengali\b|\bbangla\b/, "Bengali"],
-    [/\bgujarati\b/, "Gujarati"],
-    [/\bpunjabi\b/, "Punjabi"],
-    [/\bodia\b|\boriya\b/, "Odia"],
-    [/\bhindi\b|\bhinglish\b/, "Hindi"],
-    [/\benglish\b/, "English"],
-  ];
-  for (const [rx, lang] of keywordLangs) {
+  if (/\b(panjabi|punjabi)\b/.test(lower)) return "Punjabi";
+  if (/\bbangla\b/.test(lower)) return "Bengali";
+  if (/\boriya\b/.test(lower)) return "Odia";
+  if (/\bcoorgi|kodava\b/.test(lower)) return "Coorgi (Kodava)";
+  for (const [rx, lang] of EXTRA_LANG_KEYWORD_PATTERNS) {
     if (rx.test(lower)) return lang;
   }
+  if (/\b(hindi|hinglish)\b/.test(lower)) return "Hindi";
+  if (/\benglish\b/.test(lower)) return "English";
+
   // Avoid mislabeling Hindi/English shows returned on regional queries if no regional cue appeared
   if (fallback && !["Hindi", "English"].includes(fallback)) {
     return "Hindi";
@@ -211,7 +251,7 @@ export function buildHuntQueryPlan(options: {
   }
 
   if (options.mode === "regional_gaps") {
-    const langs = Object.keys(INDIAN_LANGUAGE_HUNT_MATRIX);
+    const langs = PRIORITY_HUNT_LANGUAGES;
     const orderedLangs =
       options.targetLanguage && options.targetLanguage !== "All"
         ? [options.targetLanguage, ...langs.filter((l) => l !== options.targetLanguage)]
@@ -220,7 +260,7 @@ export function buildHuntQueryPlan(options: {
           );
 
     for (const lang of orderedLangs) {
-      const queries = INDIAN_LANGUAGE_HUNT_MATRIX[lang] || [`${lang} podcast India`];
+      const queries = getQueriesForLanguage(lang);
       for (const q of queries) {
         if (plan.length < maxQueries) {
           plan.push({ query: q, targetLanguage: lang });

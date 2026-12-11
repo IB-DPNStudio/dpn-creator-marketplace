@@ -7,10 +7,10 @@ import { isSuperAdmin } from "@/utils/admin";
 import {
   buildHuntQueryPlan,
   executePodcastHuntSweep,
-  INDIAN_LANGUAGE_HUNT_MATRIX,
   WHITESPACE_GENRE_QUERIES,
   type HuntMode,
 } from "@/lib/podcast_hunter";
+import { PRIORITY_HUNT_LANGUAGES } from "@/lib/constants";
 import { classifyPodcastTier, computeRowMetrics } from "@/lib/strategy_insights";
 
 const getAdminClient = () => {
@@ -131,7 +131,7 @@ export async function fetchEcosystemGapSummary(adminDbClientParam?: any): Promis
     }))
     .sort((a, b) => b.count - a.count);
 
-  const regionalLanguages = Object.keys(INDIAN_LANGUAGE_HUNT_MATRIX).filter(
+  const regionalLanguages = PRIORITY_HUNT_LANGUAGES.filter(
     (l) => l !== "Hindi" && l !== "English"
   );
   const thinRegionalLanguages = regionalLanguages

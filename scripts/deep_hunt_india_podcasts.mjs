@@ -54,10 +54,36 @@ const LANGUAGE_MATRIX = {
   Bengali: ["Bengali podcast full episode", "বাংলা পডকাস্ট", "Bangla podcast talk show"],
   Gujarati: ["Gujarati podcast interview", "ગુજરાતી પોડકાસ્ટ", "Gujarati business podcast"],
   Punjabi: ["Punjabi podcast full episode", "ਪੰਜਾਬੀ ਪੋਡਕਾਸਟ", "Punjabi talk show podcast"],
+  Bhojpuri: ["Bhojpuri podcast full episode", "Bhojpuri interview talk show"],
+  Haryanvi: ["Haryanvi podcast full episode", "Haryanvi interview talk show"],
+  Assamese: ["Assamese podcast full episode", "অসমীয়া পডকাষ্ট"],
   Odia: ["Odia podcast full episode", "Odia conversation podcast"],
+  Rajasthani: ["Rajasthani podcast interview", "Marwari Rajasthani podcast"],
+  Konkani: ["Konkani podcast full episode"],
+  Maithili: ["Maithili podcast full episode"],
+  Kashmiri: ["Kashmiri podcast full episode"],
+  Nepali: ["Nepali Indian podcast full episode"],
+  Tulu: ["Tulu podcast interview"],
+  Manipuri: ["Manipuri Meitei podcast full episode"],
   Hindi: ["Indie Hindi podcast full episode 2025 2026", "Hindi finance tech defence podcast"],
   English: ["Indian English podcast full episode", "India founders AI history podcast playlist"],
 };
+
+const ALL_INDIAN_SPOKEN_LANGUAGES = [
+  "Adi","Ahirani","Aka","Angami","Angika","Ao","Apabhramsha","Apatani","Arabic","Assamese","Awadhi",
+  "Badaga","Bagheli","Bagri","Bajjika","Balti","Banjari","Barela","Bengali","Bhatri","Bhili","Bhojpuri",
+  "Bhoti","Bhotia","Bodo","Brahui","Braj Bhasha","Bundeli","Byari","Chakma","Chaudhari","Chhattisgarhi",
+  "Chinali","Chokri","Coorgi (Kodava)","Dangi","Deori","Desia","Dogri","English","Gadaba","Gaddi",
+  "Gamit","Garhwali","Garo","Gojri","Gondi","Gujarati","Gujari","Halbi","Haryanvi","Hindi","Hmar",
+  "Ho","Jad","Jaunsari","Kachchhi","Kangri","Kannada","Kashmiri","Khandeshi","Kharia","Khasi",
+  "Kinnauri","Kodava","Kokborok","Kokna","Konkani","Korku","Korwa","Koya","Kuki","Kumaoni",
+  "Kurmali","Kurukh","Kuvi","Ladakhi","Lahnda","Lepcha","Limbu","Lisu","Lotha","Magahi","Maithili",
+  "Malayalam","Malto","Malvi","Manipuri","Marathi","Marwari","Meitei","Mewari","Mizo","Mundari",
+  "Naga","Nagpuri","Nepali","Nicobarese","Nihali","Nishi","Nyishi","Odia","Pahari","Pali","Pangwali",
+  "Pawri","Phom","Pnar","Punjabi","Rajasthani","Rajbanshi","Rongmei","Sadri","Sambalpuri","Sanskrit",
+  "Santali","Saurashtra","Savara","Sema","Sherpa","Shina","Sindhi","Sirmauri","Sourashtra","Surjapuri",
+  "Tamang","Tamil","Telugu","Thadou","Toda","Tulu","Urdu","Vaagri","Varhadi","Wagdi","Wancho","Zeliang"
+];
 
 const GENRE_QUERIES = [
   { genre: "Business & Finance", q: "Indian finance startup founders podcast playlist" },
@@ -219,10 +245,13 @@ async function main() {
 
   // Build query list
   const queries = [];
-  if (MODE === "regional" || MODE === "all") {
-    const langs = LANG_FILTER || Object.keys(LANGUAGE_MATRIX);
+  if (MODE === "regional" || MODE === "regional-all" || MODE === "all") {
+    const langs =
+      LANG_FILTER ||
+      (MODE === "regional-all" ? ALL_INDIAN_SPOKEN_LANGUAGES : Object.keys(LANGUAGE_MATRIX));
     for (const lang of langs) {
-      for (const q of LANGUAGE_MATRIX[lang] || [`${lang} podcast India`]) {
+      const qs = LANGUAGE_MATRIX[lang] || [`${lang} podcast India`];
+      for (const q of qs) {
         queries.push({ q, lang, genre: null });
       }
     }

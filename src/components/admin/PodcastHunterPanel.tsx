@@ -16,7 +16,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PODCAST_GENRES } from "@/lib/constants";
+import {
+  INDIAN_SPOKEN_LANGUAGES,
+  PODCAST_GENRES,
+  PRIORITY_HUNT_LANGUAGES,
+} from "@/lib/constants";
 import type { HuntMode, HuntRunResult } from "@/lib/podcast_hunter";
 import {
   approveHuntCandidateAction,
@@ -27,20 +31,10 @@ import {
   type HuntCandidateRow,
 } from "@/app/actions/podcast_hunter";
 
-const REGIONAL_TARGET_LANGUAGES = [
+const TARGET_LANGUAGES = [
   "All",
-  "Marathi",
-  "Tamil",
-  "Telugu",
-  "Malayalam",
-  "Kannada",
-  "Bengali",
-  "Gujarati",
-  "Punjabi",
-  "Odia",
-  "Urdu",
-  "Hindi",
-  "English",
+  ...PRIORITY_HUNT_LANGUAGES,
+  ...INDIAN_SPOKEN_LANGUAGES.filter((l) => !PRIORITY_HUNT_LANGUAGES.includes(l)),
 ];
 
 function formatCompactNum(n: number): string {
@@ -329,13 +323,15 @@ export function PodcastHunterPanel({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-semibold text-muted-foreground">Target Language</label>
+          <label className="text-xs font-semibold text-muted-foreground">
+            Target Language ({INDIAN_SPOKEN_LANGUAGES.length} Indian Languages)
+          </label>
           <select
             value={targetLanguage}
             onChange={(e) => setTargetLanguage(e.target.value)}
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            {REGIONAL_TARGET_LANGUAGES.map((l) => (
+            {TARGET_LANGUAGES.map((l) => (
               <option key={l} value={l}>
                 {l === "All" ? "Auto (Lowest Indexed)" : l}
               </option>
@@ -620,9 +616,10 @@ export function PodcastHunterPanel({
                         </div>
                         <div className="space-y-1">
                           <label className="text-xs font-medium text-muted-foreground">
-                            Language
+                            Language (Indian Directory)
                           </label>
                           <Input
+                            list="indian-spoken-languages"
                             value={d.primary_language}
                             onChange={(e) =>
                               updateDraft(row.playlist_id, { primary_language: e.target.value })
@@ -751,6 +748,12 @@ export function PodcastHunterPanel({
           </div>
         )}
       </div>
+
+      <datalist id="indian-spoken-languages">
+        {INDIAN_SPOKEN_LANGUAGES.map((lang) => (
+          <option key={lang} value={lang} />
+        ))}
+      </datalist>
     </section>
   );
 }
